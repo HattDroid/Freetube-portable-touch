@@ -187,35 +187,58 @@ jobs:
     permissions: &release-permissions
       actions: read
       contents: write
+      pages: write
     env: &release-env
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.check.outputs.tag }}
-      VERSION: ${{ needs.check.outputs.version }}
-      NOTES: Unofficial build of https://github.com/FreeTubeApp/FreeTube/commit/${{ needs.check.outputs.upstream }} with the patches from https://github.com/${{ github.repository }}/tree/${{ github.sha }}/patches
+      NAME: freetube-${{ needs.check.outputs.version }}-portable-touch
+      UPSTREAM: ${{ needs.check.outputs.upstream }}
     steps:
       - run: gh run download "$GITHUB_RUN_ID" --pattern 'windows-*' --pattern 'linux-*' --dir files
       - run: |
-          gh release create "$TAG" files/*/* \
-            --target "$GITHUB_SHA" --latest \
-            --title "freetube-$VERSION-portable-touch" \
-            --notes "$NOTES"
+          gh release create "$TAG" files/*/* --target "$GITHUB_SHA" --latest --title "$NAME" \
+            --notes "Unofficial build of https://github.com/FreeTubeApp/FreeTube/commit/$UPSTREAM with the patches from https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/patches"
 
-  # Has its own release, so that the website can always link to the last macOS build that worked
+      - &checkout-page
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          ref: main
+          path: page
+
+      - &update-page
+        name: Update the website
+        working-directory: page
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          date="$(TZ=Europe/Zurich date '+%-d %B %Y')"
+          urls="$(gh release view "$TAG" --json assets --jq '.assets[].url')"
+
+          # Try again if something else was pushed in the meantime
+          for attempt in 1 2 3 4 5; do
+            git fetch --quiet origin main
+            git reset --quiet --hard FETCH_HEAD
+            python3 update-page.py docs/index.html "$NAME" "$UPSTREAM" "$date" <<< "$urls"
+            if git diff --quiet; then exit 0; fi
+            git commit --quiet --all --message "Update the website to $NAME"
+            if git push origin HEAD:main; then
+              # Pushes from workflows don't start this by themselves
+              gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+              exit 0
+            fi
+            sleep $((attempt * 3))
+          done
+          exit 1
+
+  # Adds the macOS files later. Until then, the website keeps the links to the last macOS build that worked
   release-macos:
-    needs: [check, build-macos]
+    needs: [check, build-macos, release]
     runs-on: ubuntu-latest
     permissions: *release-permissions
     env: *release-env
     steps:
       - run: gh run download "$GITHUB_RUN_ID" --name macos --dir files
-      - run: |
-          if ! gh release view macos > /dev/null 2>&1; then
-            gh release create macos --target "$GITHUB_SHA" --latest=false --title "macOS: freetube-$VERSION-portable-touch" --notes "$NOTES"
-          fi
-          gh release upload macos files/* --clobber
-          # The names contain the version, so remove the files of the previous one
-          gh release view macos --json assets --jq '.assets[].name' | while IFS= read -r file; do
-            [ -e "files/$file" ] || gh release delete-asset macos "$file" --yes
-          done
-          gh release edit macos --title "macOS: freetube-$VERSION-portable-touch" --notes "$NOTES"
+      - run: gh release upload "$TAG" files/* --clobber
+      - *checkout-page
+      - *update-page

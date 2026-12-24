@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Renames the build files to freetube-VERSION-SYSTEM-portable-touch.TYPE and turns on portable mode in the archives.
-# The website finds the files by the part after the version.
+# update-page.py finds the files by the part after the version.
 # Usage: collect.sh RUNTIME VERSION BUILD_FOLDER OUTPUT_FOLDER
 set -Eeuo pipefail
 # The names start with FreeTube on Windows and freetube on Linux
