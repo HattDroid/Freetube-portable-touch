@@ -29,6 +29,7 @@ jobs:
       contents: read
     outputs:
       upstream: ${{ steps.check.outputs.upstream }}
+      version: ${{ steps.check.outputs.version }}
       tag: ${{ steps.check.outputs.tag }}
       needed: ${{ steps.check.outputs.needed }}
     steps:
@@ -52,8 +53,13 @@ jobs:
             exit 0
           fi
 
-          upstream="$(git ls-remote https://github.com/FreeTubeApp/FreeTube refs/heads/development | cut -f1)"
-          test -n "$upstream"
+          # Use the newest nightly that FreeTube built successfully, and the same name: 0.26.1-nightly-8272
+          read -r upstream number < <(gh api "repos/FreeTubeApp/FreeTube/actions/workflows/build.yml/runs?branch=development&event=push&status=success&per_page=1" \
+            --jq '.workflow_runs[0] | "\(.head_sha) \(.run_number)"')
+          [[ "$upstream" =~ ^[0-9a-f]{40,64}$ && "$number" =~ ^[0-9]+$ ]]
+          original="$(gh api "repos/FreeTubeApp/FreeTube/contents/package.json?ref=$upstream" -H 'Accept: application/vnd.github.raw+json' | jq -er .version)"
+          [[ "$original" =~ ^[0-9.]+$ ]]
+          version="$original-nightly-$number"
           # Changes to the website or readme don't need a new build
           own="$(git ls-tree -r HEAD patches .github collect.sh import-from-freetube.bat | sha1sum)"
           tag="build-${upstream:0:9}-${own:0:7}"
@@ -61,6 +67,7 @@ jobs:
           if grep -qxF "$tag" <<< "$tags"; then needed=false; else needed=true; fi
           {
             echo "upstream=$upstream"
+            echo "version=$version"
             echo "tag=$tag"
             echo "needed=$needed"
           } | tee -a "$GITHUB_OUTPUT"
@@ -111,6 +118,14 @@ jobs:
             git apply "$patch"
           done
           git status --short
+
+      - name: Set the version
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          package_json="$(jq --arg version "$VERSION" '.version = $version' package.json)"
+          echo -E "$package_json" > package.json
+          grep '"version"' package.json
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce #v7.2.0
         with:
@@ -176,13 +191,14 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.check.outputs.tag }}
+      VERSION: ${{ needs.check.outputs.version }}
       NOTES: Unofficial build of https://github.com/FreeTubeApp/FreeTube/commit/${{ needs.check.outputs.upstream }} with the patches from https://github.com/${{ github.repository }}/tree/${{ github.sha }}/patches
     steps:
       - run: gh run download "$GITHUB_RUN_ID" --pattern 'windows-*' --pattern 'linux-*' --dir files
       - run: |
           gh release create "$TAG" files/*/* \
             --target "$GITHUB_SHA" --latest \
-            --title "FreeTube with portable mode and touch zoom, $(TZ=Europe/Zurich date +%Y-%m-%d)" \
+            --title "freetube-$VERSION with portable mode and touch zoom" \
             --notes "$NOTES"
 
   # Has its own release, so that the website can always link to the last macOS build that worked
@@ -195,7 +211,7 @@ jobs:
       - run: gh run download "$GITHUB_RUN_ID" --name macos --dir files
       - run: |
           if ! gh release view macos > /dev/null 2>&1; then
-            gh release create macos --target "$GITHUB_SHA" --latest=false --title "macOS" --notes "$NOTES"
+            gh release create macos --target "$GITHUB_SHA" --latest=false --title "macOS: freetube-$VERSION" --notes "$NOTES"
           fi
           gh release upload macos files/* --clobber
-          gh release edit macos --title "macOS, $(TZ=Europe/Zurich date +%Y-%m-%d)" --notes "$NOTES"
+          gh release edit macos --title "macOS: freetube-$VERSION" --notes "$NOTES"

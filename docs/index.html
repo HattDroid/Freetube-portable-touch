@@ -63,7 +63,7 @@ footer { border-top: 1px solid var(--line); padding-top: 20px; font-size: 0.95re
 <main>
   <header>
     <h1>FreeTube with two added features</h1>
-    <p>The latest FreeTube development version, plus portable mode and touch zoom. Everything else is unchanged.</p>
+    <p>The latest FreeTube nightly, plus portable mode and touch zoom. Everything else is unchanged.</p>
     <p class="soft" id="release">Unofficial builds, checked for updates every 2 days.</p>
     <ul class="features">
       <li>
@@ -146,17 +146,16 @@ async function showRelease() {
   const date = new Date(release.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
   const parts = [`Latest build: ${date}`]
 
+  // e.g. freetube-0.26.1-nightly-8272
+  const name = release.name.match(/^freetube-\S+/)?.[0]
+  if (name) parts.push(`, ${name}`)
+
   const commit = release.body.match(/FreeTubeApp\/FreeTube\/commit\/([0-9a-f]{40,64})/)?.[1]
   if (commit) {
-    const version = await fetch(`https://raw.githubusercontent.com/FreeTubeApp/FreeTube/${commit}/package.json`)
-      .then((response) => response.json())
-      .then((details) => ` ${details.version}`)
-      .catch(() => '')
-
     const link = document.createElement('a')
     link.href = `https://github.com/FreeTubeApp/FreeTube/commit/${commit}`
     link.textContent = commit.slice(0, 7)
-    parts.push(`, FreeTube${version}, commit `, link)
+    parts.push(', commit ', link)
   }
 
   document.getElementById('release').replaceChildren(...parts, '. Unofficial builds, checked for updates every 2 days.')
