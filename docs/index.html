@@ -67,11 +67,11 @@ footer { border-top: 1px solid var(--line); padding-top: 20px; font-size: 0.95re
     <p class="soft" id="release">Latest build: 24 December 2026, freetube-0.26.1-nightly-8272-portable-touch, commit <a href="https://github.com/FreeTubeApp/FreeTube/commit/e5f96d835be56cce0080764a40596e0c61ffc0b7">e5f96d8</a>. Unofficial builds, checked for updates every 2 days.</p>
     <ul class="features">
       <li>
-        <h3>Added: portable mode</h3>
+        <h3>Portable mode</h3>
         <p>Settings, subscriptions, playlists and history stay in a <code>data</code> folder next to the app. Move the folder and everything comes with it.</p>
       </li>
       <li>
-        <h3>Added: touch zoom in full screen</h3>
+        <h3>Touch zoom in full screen</h3>
         <p>Pinch to zoom into a video up to 5x and drag to move around. The controls and subtitles stay in place.</p>
       </li>
     </ul>
@@ -102,19 +102,6 @@ footer { border-top: 1px solid var(--line); padding-top: 20px; font-size: 0.95re
     </table>
   </section>
 
-  <section id="macos">
-    <h2>macOS</h2>
-    <p class="soft">macOS 13 or later. Not notarized, so allow it under System Settings, Privacy &amp; Security after the first start. These files can be slightly older than the others.</p>
-    <table>
-      <thead><tr><th scope="col">File</th><th scope="col">Apple silicon</th><th scope="col">Intel</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Disk image</th><td><a href="https://github.com/HattDroid/Freetube-portable-touch/releases/download/macos/freetube-0.26.1-nightly-8272-mac-arm64-portable-touch.dmg" data-file="mac-arm64-portable-touch.dmg">ARM64 dmg</a></td><td><a href="https://github.com/HattDroid/Freetube-portable-touch/releases/download/macos/freetube-0.26.1-nightly-8272-mac-x64-portable-touch.dmg" data-file="mac-x64-portable-touch.dmg">x64 dmg</a></td></tr>
-        <tr><th scope="row">Zip</th><td><a href="https://github.com/HattDroid/Freetube-portable-touch/releases/download/macos/freetube-0.26.1-nightly-8272-mac-arm64-portable-touch.zip" data-file="mac-arm64-portable-touch.zip">ARM64 zip</a></td><td><a href="https://github.com/HattDroid/Freetube-portable-touch/releases/download/macos/freetube-0.26.1-nightly-8272-mac-x64-portable-touch.zip" data-file="mac-x64-portable-touch.zip">x64 zip</a></td></tr>
-      </tbody>
-    </table>
-    <p>For portable mode, move <code>FreeTube.app</code> into its own folder and create an empty <code>portable.txt</code> next to it.</p>
-  </section>
-
   <section id="linux">
     <h2>Linux</h2>
     <p class="soft">The portable zip and 7z have portable mode already on.</p>
@@ -129,6 +116,19 @@ footer { border-top: 1px solid var(--line); padding-top: 20px; font-size: 0.95re
         <tr><th scope="row">pacman<span>Arch, Manjaro</span></th><td><a href="https://github.com/HattDroid/Freetube-portable-touch/releases/download/build-e5f96d835-d6d3c7b/freetube-0.26.1-nightly-8272-linux-x64-portable-touch.pacman" data-file="linux-x64-portable-touch.pacman">x64 pacman</a></td><td class="soft">Not available</td></tr>
       </tbody>
     </table>
+  </section>
+
+  <section id="macos">
+    <h2>macOS</h2>
+    <p class="soft">macOS 13 or later. Not notarized, so allow it under System Settings, Privacy &amp; Security after the first start. These files can be slightly older than the others.</p>
+    <table>
+      <thead><tr><th scope="col">File</th><th scope="col">Apple silicon</th><th scope="col">Intel</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Disk image</th><td><a href="https://github.com/HattDroid/Freetube-portable-touch/releases/download/macos/freetube-0.26.1-nightly-8272-mac-arm64-portable-touch.dmg" data-file="mac-arm64-portable-touch.dmg">ARM64 dmg</a></td><td><a href="https://github.com/HattDroid/Freetube-portable-touch/releases/download/macos/freetube-0.26.1-nightly-8272-mac-x64-portable-touch.dmg" data-file="mac-x64-portable-touch.dmg">x64 dmg</a></td></tr>
+        <tr><th scope="row">Zip</th><td><a href="https://github.com/HattDroid/Freetube-portable-touch/releases/download/macos/freetube-0.26.1-nightly-8272-mac-arm64-portable-touch.zip" data-file="mac-arm64-portable-touch.zip">ARM64 zip</a></td><td><a href="https://github.com/HattDroid/Freetube-portable-touch/releases/download/macos/freetube-0.26.1-nightly-8272-mac-x64-portable-touch.zip" data-file="mac-x64-portable-touch.zip">x64 zip</a></td></tr>
+      </tbody>
+    </table>
+    <p>For portable mode, move <code>FreeTube.app</code> into its own folder and create an empty <code>portable.txt</code> next to it.</p>
   </section>
 
   <footer>
