@@ -137,14 +137,32 @@ footer { border-top: 1px solid var(--line); padding-top: 20px; font-size: 0.95re
   </footer>
 </main>
 <script>
-// Only adds the date. The links work without it.
-fetch('https://api.github.com/repos/HattDroid/Freetube-portable-touch/releases/latest')
-  .then((response) => response.ok ? response.json() : Promise.reject(new Error(response.status)))
-  .then((release) => {
-    const date = new Date(release.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-    document.getElementById('release').textContent = `Latest build: ${date}. Unofficial builds, checked for updates every 2 days.`
-  })
-  .catch(() => {})
+// Only adds the date, version and commit. The links work without it.
+async function showRelease() {
+  const response = await fetch('https://api.github.com/repos/HattDroid/Freetube-portable-touch/releases/latest')
+  if (!response.ok) return
+
+  const release = await response.json()
+  const date = new Date(release.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  const parts = [`Latest build: ${date}`]
+
+  const commit = release.body.match(/FreeTubeApp\/FreeTube\/commit\/([0-9a-f]{40,64})/)?.[1]
+  if (commit) {
+    const version = await fetch(`https://raw.githubusercontent.com/FreeTubeApp/FreeTube/${commit}/package.json`)
+      .then((response) => response.json())
+      .then((details) => ` ${details.version}`)
+      .catch(() => '')
+
+    const link = document.createElement('a')
+    link.href = `https://github.com/FreeTubeApp/FreeTube/commit/${commit}`
+    link.textContent = commit.slice(0, 7)
+    parts.push(`, FreeTube${version}, commit `, link)
+  }
+
+  document.getElementById('release').replaceChildren(...parts, '. Unofficial builds, checked for updates every 2 days.')
+}
+
+showRelease().catch(() => {})
 </script>
 </body>
 </html>
