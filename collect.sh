@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Gives the build files fixed names, so that the links on the website always point to the latest release.
-# Usage: collect.sh RUNTIME BUILD_FOLDER OUTPUT_FOLDER
+# Renames the build files to freetube-VERSION-SYSTEM-portable-touch.TYPE and turns on portable mode in the archives.
+# The website finds the files by the part after the version.
+# Usage: collect.sh RUNTIME VERSION BUILD_FOLDER OUTPUT_FOLDER
 set -Eeuo pipefail
 # The names start with FreeTube on Windows and freetube on Linux
 shopt -s nullglob nocaseglob
@@ -16,8 +17,9 @@ report() {
 trap 'report "$LINENO" "$BASH_COMMAND"' ERR
 
 runtime=$1
-build=$2
-out=$3
+version=$2
+build=$3
+out=$4
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
@@ -59,25 +61,28 @@ case $runtime in
   *) echo "Unknown runtime: $runtime" >&2; exit 1 ;;
 esac
 
+system=${runtime/windows/win}
+name=freetube-$version-${system/macos/mac}
+
 case $runtime in
   windows-*)
-    take "freetube Setup *.exe" "FreeTube-$runtime-setup.exe"
-    take "freetube [0-9]*.exe" "FreeTube-$runtime-portable.exe"
+    take "freetube Setup *.exe" "$name-setup-portable-touch.exe"
+    take "freetube [0-9]*.exe" "$name-portable-touch.exe"
     for type in zip 7z; do
-      take "freetube-*[0-9]$suffix-win.$type" "FreeTube-$runtime-portable.$type"
-      make_portable "FreeTube-$runtime-portable.$type" FreeTube.exe "$here/import-from-freetube.bat"
+      take "freetube-*[0-9]$suffix-win.$type" "$name-portable-touch.$type"
+      make_portable "$name-portable-touch.$type" FreeTube.exe "$here/import-from-freetube.bat"
     done
     ;;
   linux-*)
-    take "FreeTube-*[0-9]$suffix.AppImage" "FreeTube-$runtime.AppImage"
-    take "freetube_*_$deb.deb" "FreeTube-$runtime.deb"
-    take "freetube-*.$rpm.rpm" "FreeTube-$runtime.rpm"
+    take "FreeTube-*[0-9]$suffix.AppImage" "$name-portable-touch.AppImage"
+    take "freetube_*_$deb.deb" "$name-portable-touch.deb"
+    take "freetube-*.$rpm.rpm" "$name-portable-touch.rpm"
     if [ "$runtime" = linux-x64 ]; then
-      take "freetube-*.pacman" "FreeTube-$runtime.pacman"
+      take "freetube-*.pacman" "$name-portable-touch.pacman"
     fi
     for type in zip 7z; do
-      take "freetube-*[0-9]$suffix.$type" "FreeTube-$runtime-portable.$type"
-      make_portable "FreeTube-$runtime-portable.$type" freetube
+      take "freetube-*[0-9]$suffix.$type" "$name-portable-touch.$type"
+      make_portable "$name-portable-touch.$type" freetube
     done
     ;;
   macos)
@@ -86,8 +91,8 @@ case $runtime in
       mac=-mac
       [ $type = zip ] || mac=
       # ARM64 has to be first, as the pattern for x64 matches both
-      take "freetube-*[0-9]-arm64$mac.$type" "FreeTube-macos-arm64.$type"
-      take "freetube-*[0-9]$mac.$type" "FreeTube-macos-x64.$type"
+      take "freetube-*[0-9]-arm64$mac.$type" "$name-arm64-portable-touch.$type"
+      take "freetube-*[0-9]$mac.$type" "$name-x64-portable-touch.$type"
     done
     ;;
 esac
