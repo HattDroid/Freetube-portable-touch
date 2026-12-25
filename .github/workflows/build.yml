@@ -185,7 +185,8 @@ jobs:
     steps:
       - run: gh run download "$GITHUB_RUN_ID" --pattern 'windows-*' --pattern 'linux-*' --dir files
       - run: |
-          gh release create "$TAG" files/*/* --target "$GITHUB_SHA" --latest --title "$NAME" \
+          # Without --target, as GitHub refuses older commits if this workflow was changed during the build
+          gh release create "$TAG" files/*/* --latest --title "$NAME" \
             --notes "Unofficial build of https://github.com/FreeTubeApp/FreeTube/commit/$UPSTREAM with the patches from https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/patches"
 
       - &checkout-page
