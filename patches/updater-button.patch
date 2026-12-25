@@ -1,0 +1,263 @@
+From 83498cace93d2207e95e5fea1f95d12b07fae35e Mon Sep 17 00:00:00 2001
+From: HattDroid <HattDroid@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 13:18:29 +0000
+Subject: [PATCH] Add an update button for the portable builds
+
+Shows a button in the top bar when the update-freetube script is next to the
+executable of a portable folder. It looks for a newer portable-touch build
+and lets the script replace the application files while FreeTube is closed.
+---
+ src/constants.js                              |   2 +
+ src/main/index.js                             |   1 +
+ src/main/portableUpdater.js                   | 121 ++++++++++++++++++
+ src/preload/interface.js                      |  14 ++
+ .../PortableUpdateButton.vue                  |  38 ++++++
+ src/renderer/components/TopNav/TopNav.vue     |   2 +
+ 6 files changed, 178 insertions(+)
+ create mode 100644 src/main/portableUpdater.js
+ create mode 100644 src/renderer/components/PortableUpdateButton/PortableUpdateButton.vue
+
+diff --git a/src/constants.js b/src/constants.js
+index 0a13069af..8af36759e 100644
+--- a/src/constants.js
++++ b/src/constants.js
+@@ -11,6 +11,8 @@ const IpcChannels = {
+   NATIVE_THEME_UPDATE: 'native-theme-update',
+   APP_READY: 'app-ready',
+   RELAUNCH_REQUEST: 'relaunch-request',
++  CAN_UPDATE_PORTABLE: 'can-update-portable',
++  UPDATE_PORTABLE: 'update-portable',
+ 
+   SEARCH_INPUT_HANDLING_READY: 'search-input-handling-ready',
+   UPDATE_SEARCH_INPUT_TEXT: 'update-search-input-text',
+diff --git a/src/main/index.js b/src/main/index.js
+index a50aacfeb..2d384214e 100644
+--- a/src/main/index.js
++++ b/src/main/index.js
+@@ -34,6 +34,7 @@ import packageDetails from '../../package.json'
+ import { handleOpenInExternalPlayer } from './externalPlayer'
+ import { generatePoToken } from './poTokenGenerator'
+ import { isFreeTubeUrl } from './utils'
++import './portableUpdater'
+ 
+ const brotliDecompressAsync = promisify(brotliDecompress)
+ 
+diff --git a/src/main/portableUpdater.js b/src/main/portableUpdater.js
+new file mode 100644
+index 000000000..41d6917a8
+--- /dev/null
++++ b/src/main/portableUpdater.js
+@@ -0,0 +1,121 @@
++import { app, BrowserWindow, dialog, ipcMain, net } from 'electron'
++import { spawn } from 'child_process'
++import { existsSync } from 'fs'
++import { readFile } from 'fs/promises'
++import path from 'path'
++
++import { IpcChannels } from '../constants'
++import { isFreeTubeUrl } from './utils'
++
++const PAGE = 'https://hattdroid.github.io/Freetube-portable-touch/'
++const RELEASES = 'https://github.com/HattDroid/Freetube-portable-touch/releases/download/'
++
++const isWindows = process.platform === 'win32'
++const appFolder = path.dirname(process.execPath)
++const updaterPath = path.join(appFolder, isWindows ? 'update-freetube.bat' : 'update-freetube.sh')
++
++const canUpdate = existsSync(updaterPath) && existsSync(path.join(appFolder, 'portable.txt'))
++
++let isUpdating = false
++
++/**
++ * @returns {Promise<string>} the download link of the latest build for this system
++ */
++async function getLatestBuild() {
++  const response = await net.fetch(PAGE, { cache: 'no-store', signal: AbortSignal.timeout(20_000) })
++
++  if (!response.ok) {
++    throw new Error(`The download page answered with error ${response.status}.`)
++  }
++
++  const file = `${isWindows ? 'win' : 'linux'}-${process.arch}-portable-touch.zip`
++  const link = (await response.text()).match(new RegExp(`href="([^"]+)" data-file="${RegExp.escape(file)}"`))?.[1]
++
++  if (!link?.startsWith(RELEASES)) {
++    throw new Error('No build for this system was found on the download page.')
++  }
++
++  return link
++}
++
++function startUpdater() {
++  const options = {
++    cwd: appFolder,
++    detached: true,
++    stdio: 'ignore',
++    // Tells the updater to wait until FreeTube is closed and to start it again afterwards
++    env: { ...process.env, FREETUBE_RESTART: '1' }
++  }
++
++  // `start` opens a new window, so that the progress is visible
++  const updater = isWindows
++    ? spawn('cmd.exe', ['/d', '/s', '/c', `"start "Update FreeTube" "${updaterPath}""`], { ...options, windowsVerbatimArguments: true, windowsHide: true })
++    : spawn(updaterPath, options)
++
++  return new Promise((resolve, reject) => {
++    updater.once('spawn', resolve)
++    updater.once('error', reject)
++    updater.unref()
++  })
++}
++
++/**
++ * @param {BrowserWindow} window
++ */
++async function update(window) {
++  const latest = await getLatestBuild()
++  const installed = await readFile(path.join(appFolder, 'last-update.txt'), 'utf-8').catch(() => '')
++
++  if (installed.trim() === latest) {
++    await dialog.showMessageBox(window, {
++      type: 'info',
++      title: 'Update FreeTube',
++      message: 'You already have the latest build.',
++      detail: `Version ${app.getVersion()}`
++    })
++    return
++  }
++
++  const { response } = await dialog.showMessageBox(window, {
++    type: 'question',
++    title: 'Update FreeTube',
++    message: 'A new build is available. Update now?',
++    detail: `${latest.split('/').pop()}\n\nFreeTube closes during the update and starts again when it is done. Your data stays.`,
++    buttons: ['Update and restart', 'Cancel'],
++    defaultId: 0,
++    cancelId: 1,
++    noLink: true
++  })
++
++  if (response === 0) {
++    await startUpdater()
++    app.quit()
++  }
++}
++
++ipcMain.handle(IpcChannels.CAN_UPDATE_PORTABLE, (event) => {
++  return isFreeTubeUrl(event.senderFrame.url) && canUpdate
++})
++
++ipcMain.handle(IpcChannels.UPDATE_PORTABLE, async (event) => {
++  if (!isFreeTubeUrl(event.senderFrame.url) || !canUpdate || isUpdating) {
++    return
++  }
++
++  isUpdating = true
++  const window = BrowserWindow.fromWebContents(event.sender)
++
++  try {
++    await update(window)
++  } catch (error) {
++    console.error(error)
++    await dialog.showMessageBox(window, {
++      type: 'error',
++      title: 'Update FreeTube',
++      message: 'The update could not be started.',
++      detail: error.message
++    })
++  } finally {
++    isUpdating = false
++  }
++})
+diff --git a/src/preload/interface.js b/src/preload/interface.js
+index cf2bc146d..4be3b6cc5 100644
+--- a/src/preload/interface.js
++++ b/src/preload/interface.js
+@@ -12,6 +12,20 @@ ipcRenderer.on(IpcChannels.NATIVE_THEME_UPDATE, (_, shouldUseDarkColors) => {
+ let currentUpdateSearchInputTextListener
+ 
+ export default {
++  /**
++   * @returns {Promise<boolean>}
++   */
++  canUpdatePortable: () => {
++    return ipcRenderer.invoke(IpcChannels.CAN_UPDATE_PORTABLE)
++  },
++
++  /**
++   * @returns {Promise<void>}
++   */
++  updatePortable: () => {
++    return ipcRenderer.invoke(IpcChannels.UPDATE_PORTABLE)
++  },
++
+   /**
+    * @returns {Promise<string>}
+    */
+diff --git a/src/renderer/components/PortableUpdateButton/PortableUpdateButton.vue b/src/renderer/components/PortableUpdateButton/PortableUpdateButton.vue
+new file mode 100644
+index 000000000..516fbbd58
+--- /dev/null
++++ b/src/renderer/components/PortableUpdateButton/PortableUpdateButton.vue
+@@ -0,0 +1,38 @@
++<template>
++  <FtIconButton
++    v-if="canUpdate"
++    :icon="['fas', 'download']"
++    :theme="null"
++    :size="20"
++    :use-shadow="false"
++    :disabled="isBusy"
++    :title="title"
++    @click="update"
++  />
++</template>
++
++<script setup>
++import { onMounted, ref } from 'vue'
++
++import FtIconButton from '../FtIconButton/FtIconButton.vue'
++
++// Not translated, as this button only exists in the portable-touch builds
++const title = 'Update FreeTube'
++
++const canUpdate = ref(false)
++const isBusy = ref(false)
++
++onMounted(async () => {
++  if (process.env.IS_ELECTRON) {
++    canUpdate.value = await window.ftElectron.canUpdatePortable()
++  }
++})
++
++async function update() {
++  if (process.env.IS_ELECTRON && !isBusy.value) {
++    isBusy.value = true
++    await window.ftElectron.updatePortable()
++    isBusy.value = false
++  }
++}
++</script>
+diff --git a/src/renderer/components/TopNav/TopNav.vue b/src/renderer/components/TopNav/TopNav.vue
+index 28935586f..7f66e5ad2 100644
+--- a/src/renderer/components/TopNav/TopNav.vue
++++ b/src/renderer/components/TopNav/TopNav.vue
+@@ -66,6 +66,7 @@
+           :icon="['fas', 'clone']"
+         />
+       </button>
++      <PortableUpdateButton />
+       <RouterLink
+         v-if="!hideHeaderLogo"
+         class="logo"
+@@ -130,6 +131,7 @@ import { useRoute, useRouter } from 'vue-router'
+ import FtInput from '../FtInput/FtInput.vue'
+ import FtProfileSelector from '../FtProfileSelector/FtProfileSelector.vue'
+ import FtIconButton from '../FtIconButton/FtIconButton.vue'
++import PortableUpdateButton from '../PortableUpdateButton/PortableUpdateButton.vue'
+ 
+ import store from '../../store/index'
+ 
+-- 
+2.53.0
+

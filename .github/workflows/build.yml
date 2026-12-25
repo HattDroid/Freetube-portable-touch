@@ -138,7 +138,7 @@ jobs:
       - run: ${{ matrix.command }}
 
       - name: Collect the files
-        run: bash ../own/collect.sh "${{ matrix.runtime }}" "${{ needs.check.outputs.version }}" build ../out
+        run: bash ../own/collect.sh "${{ matrix.runtime }}" "${{ needs.check.outputs.version }}" build ../out "https://github.com/${{ github.repository }}/releases/download/${{ needs.check.outputs.tag }}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 #v7.0.2
         with:

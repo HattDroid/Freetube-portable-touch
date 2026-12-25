@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Renames the build files to freetube-VERSION-SYSTEM-portable-touch.TYPE and turns on portable mode in the archives.
 # update-page.py finds the files by the part after the version.
-# Usage: collect.sh RUNTIME VERSION BUILD_FOLDER OUTPUT_FOLDER
+# Usage: collect.sh RUNTIME VERSION BUILD_FOLDER OUTPUT_FOLDER RELEASE_URL
 set -Eeuo pipefail
 # The names start with FreeTube on Windows and freetube on Linux
 shopt -s nullglob nocaseglob
@@ -20,6 +20,7 @@ runtime=$1
 version=$2
 build=$3
 out=$4
+release_url=$5
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
@@ -36,7 +37,7 @@ take() {
   mv "${matches[0]}" "$out/$2"
 }
 
-# make_portable ARCHIVE EXECUTABLE [FILES...]: adds portable.txt and FILES next to the executable
+# make_portable ARCHIVE EXECUTABLE [FILES...]: adds portable.txt, last-update.txt and FILES next to the executable
 make_portable() {
   local archive="$out/$1" executable=$2 path folder temp
   shift 2
@@ -45,6 +46,8 @@ make_portable() {
   temp=$(mktemp -d)
   mkdir -p "$temp/$folder"
   touch "$temp/$folder/portable.txt"
+  # The updater compares this with the link on the website, which is always the one of the zip
+  echo "$release_url/$(basename "${archive%.*}").zip" > "$temp/$folder/last-update.txt"
   for file in "$@"; do cp "$file" "$temp/$folder/"; done
   (cd "$temp" && 7z a "$archive" ./* > "$log" 2>&1)
   7z l -ba -slt "$archive" | tr -d '\r' | tr '\\' '/' | sed -n 's/^Path = //p' | sed 's|^\./||' > "$temp/list"

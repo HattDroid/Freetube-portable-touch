@@ -10,9 +10,27 @@ last=$here/last-update.txt
 work=
 replacing=false
 
+# The update button in FreeTube sets this
+restart=${FREETUBE_RESTART:-}
+unset FREETUBE_RESTART
+
+# There is no terminal to show messages in when the button was used
+notify() {
+  if [ -n "$restart" ] && command -v notify-send > /dev/null; then notify-send -a FreeTube 'FreeTube update' "$1" || true; fi
+}
+
 fail() {
   echo "$1" >&2
+  notify "$1"
   exit 1
+}
+
+is_running() {
+  local process
+  for process in /proc/[0-9]*/exe; do
+    if [ "$(readlink "$process" 2> /dev/null)" = "$here/freetube" ]; then return 0; fi
+  done
+  return 1
 }
 
 finish() {
@@ -30,11 +48,14 @@ finish() {
     echo 'THE UPDATE DID NOT FINISH. Your current version and your data were not changed.' >&2
   fi
   if [ -n "$work" ]; then rm -rf "$work"; fi
+  if [ -n "$restart" ] && ! is_running; then
+    cd "$here" && setsid ./freetube > /dev/null 2>&1 < /dev/null &
+  fi
   exit "$code"
 }
 
 main() {
-  local arch html url folder item name process
+  local arch html url folder item name
   trap finish EXIT
   trap 'exit 130' INT TERM HUP
 
@@ -58,11 +79,13 @@ main() {
     echo 'You already have the latest build.'
     return
   fi
-  for process in /proc/[0-9]*/exe; do
-    if [ "$(readlink "$process" 2> /dev/null)" = "$here/freetube" ]; then fail 'FreeTube is still running. Close it, then run this file again.'; fi
-  done
+  if [ -n "$restart" ]; then
+    for ((i = 0; i < 60; i++)); do is_running || break; sleep 0.5; done
+  fi
+  if is_running; then fail 'FreeTube is still running. Close it, then run this file again.'; fi
 
   echo '[2/3] Downloading...'
+  notify 'Downloading the latest build. FreeTube starts again when it is done.'
   work=$(mktemp -d "$here/update.partial-XXXXXX")
   mkdir "$work/new" "$work/old"
   : > "$work/added"
@@ -74,6 +97,7 @@ main() {
 
   # Move the old files away instead of overwriting them, so that they can be put back if something fails
   echo '[3/3] Replacing the old files...'
+  if is_running; then fail 'FreeTube was started during the update. Close it, then run this file again.'; fi
   replacing=true
   for item in "$folder"/*; do
     name=${item##*/}

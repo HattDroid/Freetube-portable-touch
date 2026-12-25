@@ -4,7 +4,7 @@ Unofficial builds of the latest FreeTube nightly with three added features:
 
 - **Portable mode** (`patches/portable-mode.patch`): keeps all data in a `data` folder next to the app when there is a `portable.txt` file
 - **Touch zoom** (`patches/touch-zoom.patch`): pinch to zoom in full screen
-- **Updater** (`update-freetube.bat` for Windows, `update-freetube.sh` for Linux): updates a portable folder to the latest build and keeps your data
+- **Updater** (`patches/updater-button.patch`): a button in the top bar that updates a portable folder to the latest build and keeps your data. It uses `update-freetube.bat` on Windows and `update-freetube.sh` on Linux, which also work without the button
 
 Downloads: https://hattdroid.github.io/Freetube-portable-touch/
 
