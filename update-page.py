@@ -2,7 +2,7 @@
 """Writes a release into the website, so that the page doesn't have to request anything.
 
 Usage: update-page.py PAGE NAME COMMIT DATE < download links, one per line
-Links without a file in this release stay as they are, e.g. when there is no macOS build yet.
+Links without a file in this release stay as they are.
 """
 import html
 import re

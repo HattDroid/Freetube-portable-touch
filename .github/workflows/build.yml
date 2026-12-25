@@ -10,6 +10,7 @@ on:
     paths:
       - 'patches/**'
       - 'collect.sh'
+      - 'pack-macos.sh'
       - 'import-from-freetube.bat'
       - 'update-freetube.*'
 
@@ -48,7 +49,7 @@ jobs:
           [[ "$original" =~ ^[0-9.]+$ ]]
           version="$original-nightly-$number"
           # Other changes, like to the website or this workflow, don't need a new build
-          own="$(git ls-tree -r HEAD patches collect.sh import-from-freetube.bat update-freetube.bat update-freetube.sh | sha1sum)"
+          own="$(git ls-tree -r HEAD patches collect.sh pack-macos.sh import-from-freetube.bat update-freetube.bat update-freetube.sh | sha1sum)"
           tag="build-${upstream:0:9}-${own:0:7}"
           tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
           # The schedule only builds new FreeTube versions, a push also builds changed patches
@@ -72,6 +73,8 @@ jobs:
           - { runtime: windows-arm64, os: windows-latest, command: node _scripts/build.mjs arm64 }
           - { runtime: linux-x64, os: ubuntu-latest, command: node _scripts/build.mjs x64 }
           - { runtime: linux-arm64, os: ubuntu-latest, command: node _scripts/build.mjs arm64 }
+          # Also on Linux, so it doesn't have to wait for a free Mac at GitHub. pack-macos.sh signs and packs the apps
+          - { runtime: macos, os: ubuntu-latest, command: pnpm exec electron-builder --config _scripts/ebuilder.config.mjs --mac dir --x64 --arm64 --publish never }
     name: build (${{ matrix.runtime }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -81,7 +84,7 @@ jobs:
       run:
         shell: bash
         working-directory: app
-    steps: &build-steps
+    steps:
       - name: Keep line endings unchanged
         working-directory: .
         run: git config --global core.autocrlf false
@@ -135,7 +138,29 @@ jobs:
           sudo apt-get update
           sudo apt-get -y install libarchive-tools
 
+      - name: Install the macOS tools
+        if: matrix.runtime == 'macos'
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install hfsprogs cmake zlib1g-dev libbz2-dev liblzma-dev
+          mkdir tools
+          curl -fsSL --retry 3 -o tools/rcodesign.tar.gz https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+          echo 'dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  tools/rcodesign.tar.gz' | sha256sum --check
+          tar -xzf tools/rcodesign.tar.gz -C tools --strip-components=1
+          git init -q libdmg
+          git -C libdmg fetch -q --depth 1 https://github.com/mozilla/libdmg-hfsplus fa1f1561cad074f5bd75811d3914a4d6191679e1
+          git -C libdmg checkout -q FETCH_HEAD
+          cmake -S libdmg -B libdmg/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build libdmg/build --parallel
+          cp libdmg/build/dmg/dmg libdmg/build/hfs/hfsplus tools/
+          echo "$PWD/tools" >> "$GITHUB_PATH"
+
       - run: ${{ matrix.command }}
+
+      - name: Sign and pack the macOS apps
+        if: matrix.runtime == 'macos'
+        run: bash ../own/pack-macos.sh "${{ needs.check.outputs.version }}" build node_modules/.pnpm/app-builder-lib@*/node_modules/app-builder-lib/templates/entitlements.mac.plist
 
       - name: Collect the files
         run: bash ../own/collect.sh "${{ matrix.runtime }}" "${{ needs.check.outputs.version }}" build ../out "https://github.com/${{ github.repository }}/releases/download/${{ needs.check.outputs.tag }}"
@@ -147,57 +172,33 @@ jobs:
           compression-level: 0
           retention-days: 1
 
-  # Separate from the others, as GitHub often has no free Mac for a long time
-  build-macos:
-    needs: check
-    if: needs.check.outputs.needed == 'true'
-    strategy:
-      matrix:
-        include:
-          # Can build for both architectures. On the Intel machines the build got stuck
-          - runtime: macos
-            os: macos-latest
-            command: pnpm exec electron-builder --config _scripts/ebuilder.config.mjs --mac dmg zip --x64 --arm64 --publish never
-    name: build (${{ matrix.runtime }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    defaults:
-      run:
-        shell: bash
-        working-directory: app
-    steps: *build-steps
-
   # Separate jobs, so that the builds never have write access to the repository
   release:
     needs: [check, build]
     runs-on: ubuntu-latest
-    permissions: &release-permissions
+    permissions:
       actions: read
       contents: write
       pages: write
-    env: &release-env
+    env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.check.outputs.tag }}
       NAME: freetube-${{ needs.check.outputs.version }}-portable-touch
       UPSTREAM: ${{ needs.check.outputs.upstream }}
     steps:
-      - run: gh run download "$GITHUB_RUN_ID" --pattern 'windows-*' --pattern 'linux-*' --dir files
+      - run: gh run download "$GITHUB_RUN_ID" --dir files
       - run: |
           # Without --target, as GitHub refuses older commits if this workflow was changed during the build
           gh release create "$TAG" files/*/* --latest --title "$NAME" \
             --notes "Unofficial build of https://github.com/FreeTubeApp/FreeTube/commit/$UPSTREAM with the patches from https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/patches"
 
-      - &checkout-page
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
           ref: main
           path: page
 
-      - &update-page
-        name: Update the website
+      - name: Update the website
         working-directory: page
         run: |
           git config user.name 'github-actions[bot]'
@@ -224,7 +225,7 @@ jobs:
       - name: Delete old releases
         working-directory: page
         run: |
-          # Keep the newest 7, and older ones that the website still links to, e.g. for macOS
+          # Keep the newest 7, and older ones that the website still links to
           gh release list --limit 1000 --json tagName,publishedAt \
             --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.publishedAt) | reverse | .[7:][].tagName' > ../old.txt
           while read -r old; do
@@ -232,15 +233,3 @@ jobs:
               gh release delete "$old" --cleanup-tag --yes < /dev/null
             fi
           done < ../old.txt
-
-  # Adds the macOS files later. Until then, the website keeps the links to the last macOS build that worked
-  release-macos:
-    needs: [check, build-macos, release]
-    runs-on: ubuntu-latest
-    permissions: *release-permissions
-    env: *release-env
-    steps:
-      - run: gh run download "$GITHUB_RUN_ID" --name macos --dir files
-      - run: gh release upload "$TAG" files/* --clobber
-      - *checkout-page
-      - *update-page
