@@ -2,10 +2,8 @@ name: Build
 
 on:
   schedule:
-    # Ready around 7:00 in Switzerland. Schedules are in UTC, so there is one for summer and one for winter time.
-    # The check job skips the wrong one and every second day.
-    - cron: '37 4 * * *'
-    - cron: '37 5 * * *'
+    # In UTC: 2:37 in Switzerland in winter, 3:37 in summer. Shortly after FreeTube's evening builds, and ready before 7:00
+    - cron: '37 1 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -41,18 +39,7 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          SCHEDULE: ${{ github.event.schedule }}
         run: |
-          case "$(TZ=Europe/Zurich date +%z)" in
-            +0200) current='37 4 * * *' ;;
-            *) current='37 5 * * *' ;;
-          esac
-          if [ -n "$SCHEDULE" ] && { [ "$SCHEDULE" != "$current" ] || [ $(( $(date +%s) / 86400 % 2 )) -ne 0 ]; }; then
-            echo "Not the right time"
-            echo "needed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
           # Use the newest nightly that FreeTube built successfully, and the same name: 0.26.1-nightly-8272
           read -r upstream number < <(gh api "repos/FreeTubeApp/FreeTube/actions/workflows/build.yml/runs?branch=development&event=push&status=success&per_page=1" \
             --jq '.workflow_runs[0] | "\(.head_sha) \(.run_number)"')

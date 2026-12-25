@@ -29,7 +29,7 @@ def update_link(match):
 content = re.sub(r'href="[^"]*" data-file="(?P<file>[^"]+)"', update_link, content)
 
 link = f'<a href="https://github.com/FreeTubeApp/FreeTube/commit/{html.escape(commit)}">{html.escape(commit[:7])}</a>'
-line = f'Latest build: {html.escape(date)}, {html.escape(name)}, commit {link}. Unofficial builds, checked for updates every 2 days.'
+line = f'Latest build: {html.escape(date)}, {html.escape(name)}, commit {link}. Unofficial builds, checked for updates every day.'
 content, lines = re.subn(r'(<p class="soft" id="release">).*?(</p>)', lambda match: match[1] + line + match[2], content)
 
 if updated == 0 or lines != 1:

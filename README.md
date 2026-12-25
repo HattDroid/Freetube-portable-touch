@@ -7,6 +7,6 @@ Unofficial builds of the latest FreeTube nightly with two added features:
 
 Downloads: https://hattdroid.github.io/Freetube-portable-touch/
 
-A new version is built every 2 days, if FreeTube or the patches changed.
+A new version is built every day, if FreeTube or the patches changed.
 
 Not affiliated with the [FreeTube](https://github.com/FreeTubeApp/FreeTube) team. Licensed under AGPL-3.0, like FreeTube.
