@@ -222,9 +222,9 @@ jobs:
       - name: Delete old releases
         working-directory: page
         run: |
-          # Keep the newest 3, and older ones that the website still links to, e.g. for macOS
+          # Keep the newest 7, and older ones that the website still links to, e.g. for macOS
           gh release list --limit 1000 --json tagName,publishedAt \
-            --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.publishedAt) | reverse | .[3:][].tagName' > ../old.txt
+            --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.publishedAt) | reverse | .[7:][].tagName' > ../old.txt
           while read -r old; do
             if ! grep -qF "/releases/download/$old/" docs/index.html; then
               gh release delete "$old" --cleanup-tag --yes < /dev/null
