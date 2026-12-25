@@ -9,7 +9,6 @@ on:
     branches: [main]
     paths:
       - 'patches/**'
-      - '.github/workflows/build.yml'
       - 'collect.sh'
       - 'import-from-freetube.bat'
 
@@ -47,11 +46,13 @@ jobs:
           original="$(gh api "repos/FreeTubeApp/FreeTube/contents/package.json?ref=$upstream" -H 'Accept: application/vnd.github.raw+json' | jq -er .version)"
           [[ "$original" =~ ^[0-9.]+$ ]]
           version="$original-nightly-$number"
-          # Changes to the website or readme don't need a new build
-          own="$(git ls-tree -r HEAD patches .github collect.sh import-from-freetube.bat | sha1sum)"
+          # Other changes, like to the website or this workflow, don't need a new build
+          own="$(git ls-tree -r HEAD patches collect.sh import-from-freetube.bat | sha1sum)"
           tag="build-${upstream:0:9}-${own:0:7}"
           tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
-          if grep -qxF "$tag" <<< "$tags"; then needed=false; else needed=true; fi
+          # The schedule only builds new FreeTube versions, a push also builds changed patches
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then existing="^build-${upstream:0:9}-"; else existing="^$tag\$"; fi
+          if grep -q "$existing" <<< "$tags"; then needed=false; else needed=true; fi
           {
             echo "upstream=$upstream"
             echo "version=$version"
@@ -217,6 +218,18 @@ jobs:
             sleep $((attempt * 3))
           done
           exit 1
+
+      - name: Delete old releases
+        working-directory: page
+        run: |
+          # Keep the newest 3, and older ones that the website still links to, e.g. for macOS
+          gh release list --limit 1000 --json tagName,publishedAt \
+            --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.publishedAt) | reverse | .[3:][].tagName' > ../old.txt
+          while read -r old; do
+            if ! grep -qF "/releases/download/$old/" docs/index.html; then
+              gh release delete "$old" --cleanup-tag --yes < /dev/null
+            fi
+          done < ../old.txt
 
   # Adds the macOS files later. Until then, the website keeps the links to the last macOS build that worked
   release-macos:
