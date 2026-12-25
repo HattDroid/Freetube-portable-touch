@@ -70,7 +70,7 @@ case $runtime in
     take "freetube [0-9]*.exe" "$name-portable-touch.exe"
     for type in zip 7z; do
       take "freetube-*[0-9]$suffix-win.$type" "$name-portable-touch.$type"
-      make_portable "$name-portable-touch.$type" FreeTube.exe "$here/import-from-freetube.bat"
+      make_portable "$name-portable-touch.$type" FreeTube.exe "$here/import-from-freetube.bat" "$here/update-freetube.bat"
     done
     ;;
   linux-*)
@@ -82,7 +82,7 @@ case $runtime in
     fi
     for type in zip 7z; do
       take "freetube-*[0-9]$suffix.$type" "$name-portable-touch.$type"
-      make_portable "$name-portable-touch.$type" freetube
+      make_portable "$name-portable-touch.$type" freetube "$here/update-freetube.sh"
     done
     ;;
   macos)

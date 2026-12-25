@@ -11,6 +11,7 @@ on:
       - 'patches/**'
       - 'collect.sh'
       - 'import-from-freetube.bat'
+      - 'update-freetube.*'
 
 permissions: {}
 
@@ -47,7 +48,7 @@ jobs:
           [[ "$original" =~ ^[0-9.]+$ ]]
           version="$original-nightly-$number"
           # Other changes, like to the website or this workflow, don't need a new build
-          own="$(git ls-tree -r HEAD patches collect.sh import-from-freetube.bat | sha1sum)"
+          own="$(git ls-tree -r HEAD patches collect.sh import-from-freetube.bat update-freetube.bat update-freetube.sh | sha1sum)"
           tag="build-${upstream:0:9}-${own:0:7}"
           tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
           # The schedule only builds new FreeTube versions, a push also builds changed patches
