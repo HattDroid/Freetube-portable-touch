@@ -36,9 +36,10 @@ code { font-size: 0.92em; }
 .release dt { color: var(--soft); }
 .release dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 @media (width <= 500px) { .release { grid-template-columns: 1fr; gap: 0; } .release dd:not(:last-child) { margin-bottom: 8px; } }
-.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; margin: 28px 0 40px; padding: 0; list-style: none; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; margin: 28px 0; padding: 0; list-style: none; }
 .features li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
 .features p { margin: 0; }
+header { margin-bottom: 36px; }
 section { border-top: 2px solid var(--text); padding: 20px 0 44px; }
 .main-download { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 24px; margin: 16px 0 24px; }
 .button {
@@ -68,12 +69,6 @@ footer { border-top: 1px solid var(--line); padding-top: 20px; font-size: 0.95re
   <header>
     <h1>FreeTube with two added features</h1>
     <p>The latest FreeTube nightly, plus portable mode and touch zoom. Everything else is unchanged.</p>
-    <dl class="release">
-      <dt>Latest build</dt><dd id="build-date">24 December 2026</dd>
-      <dt>Version</dt><dd id="build-name">freetube-0.26.1-nightly-8272-portable-touch</dd>
-      <dt>FreeTube commit</dt><dd id="build-commit"><a href="https://github.com/FreeTubeApp/FreeTube/commit/e5f96d835be56cce0080764a40596e0c61ffc0b7">e5f96d8</a></dd>
-    </dl>
-    <p class="soft">Unofficial builds, checked for updates every day.</p>
     <ul class="features">
       <li>
         <h3>Portable mode</h3>
@@ -84,6 +79,12 @@ footer { border-top: 1px solid var(--line); padding-top: 20px; font-size: 0.95re
         <p>Pinch to zoom into a video up to 5x and drag to move around. The controls and subtitles stay in place.</p>
       </li>
     </ul>
+    <dl class="release">
+      <dt>Latest build</dt><dd id="build-date">24 December 2026</dd>
+      <dt>Version</dt><dd id="build-name">freetube-0.26.1-nightly-8272-portable-touch</dd>
+      <dt>FreeTube commit</dt><dd id="build-commit"><a href="https://github.com/FreeTubeApp/FreeTube/commit/e5f96d835be56cce0080764a40596e0c61ffc0b7">e5f96d8</a></dd>
+    </dl>
+    <p class="soft">Unofficial builds, checked for updates every day.</p>
   </header>
 
   <section id="windows">
