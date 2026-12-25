@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FreeTube with portable mode and touch zoom</title>
-<meta name="description" content="Unofficial FreeTube builds with two added features: portable mode and pinch to zoom in full screen.">
+<title>FreeTube with portable mode, touch zoom and an updater</title>
+<meta name="description" content="Unofficial FreeTube builds with three added features: portable mode, pinch to zoom in full screen and a one-click updater.">
 <style>
 :root {
   color-scheme: light dark;
@@ -36,7 +36,7 @@ code { font-size: 0.92em; }
 .release dt { color: var(--soft); }
 .release dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 @media (width <= 500px) { .release { grid-template-columns: 1fr; gap: 0; } .release dd:not(:last-child) { margin-bottom: 8px; } }
-.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; margin: 28px 0; padding: 0; list-style: none; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 28px 0; padding: 0; list-style: none; }
 .features li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
 .features p { margin: 0; }
 header { margin-bottom: 36px; }
@@ -67,8 +67,8 @@ footer { border-top: 1px solid var(--line); padding-top: 20px; font-size: 0.95re
 <body>
 <main>
   <header>
-    <h1>FreeTube with two added features</h1>
-    <p>The latest FreeTube nightly, plus portable mode and touch zoom. Everything else is unchanged.</p>
+    <h1>FreeTube with three added features</h1>
+    <p>The latest FreeTube nightly, plus portable mode, touch zoom and an updater. Everything else is unchanged.</p>
     <ul class="features">
       <li>
         <h3>Portable mode</h3>
@@ -77,6 +77,10 @@ footer { border-top: 1px solid var(--line); padding-top: 20px; font-size: 0.95re
       <li>
         <h3>Touch zoom in full screen</h3>
         <p>Pinch to zoom into a video up to 5x and drag to move around. The controls and subtitles stay in place.</p>
+      </li>
+      <li>
+        <h3>One-click updater</h3>
+        <p>Run one file to get the latest build for your system. Your data stays. Included in the portable zip and 7z for Windows and Linux.</p>
       </li>
     </ul>
     <dl class="release">
