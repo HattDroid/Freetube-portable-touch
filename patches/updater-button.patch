@@ -1,4 +1,4 @@
-From 83498cace93d2207e95e5fea1f95d12b07fae35e Mon Sep 17 00:00:00 2001
+From f8cd82a2f9be0b4d8aef51afb7481cd5fd724626 Mon Sep 17 00:00:00 2001
 From: HattDroid <HattDroid@users.noreply.github.com>
 Date: Fri, 25 Dec 2026 13:18:29 +0000
 Subject: [PATCH] Add an update button for the portable builds
@@ -6,26 +6,30 @@ Subject: [PATCH] Add an update button for the portable builds
 Shows a button in the top bar when the update-freetube script is next to the
 executable of a portable folder. It looks for a newer portable-touch build
 and lets the script replace the application files while FreeTube is closed.
+A red dot on the button shows that a newer build is available.
 ---
- src/constants.js                              |   2 +
+ src/constants.js                              |   3 +
  src/main/index.js                             |   1 +
- src/main/portableUpdater.js                   | 121 ++++++++++++++++++
- src/preload/interface.js                      |  14 ++
- .../PortableUpdateButton.vue                  |  38 ++++++
+ src/main/portableUpdater.js                   | 146 ++++++++++++++++++
+ src/preload/interface.js                      |  21 +++
+ .../PortableUpdateButton.css                  |  15 ++
+ .../PortableUpdateButton.vue                  |  67 ++++++++
  src/renderer/components/TopNav/TopNav.vue     |   2 +
- 6 files changed, 178 insertions(+)
+ 7 files changed, 255 insertions(+)
  create mode 100644 src/main/portableUpdater.js
+ create mode 100644 src/renderer/components/PortableUpdateButton/PortableUpdateButton.css
  create mode 100644 src/renderer/components/PortableUpdateButton/PortableUpdateButton.vue
 
 diff --git a/src/constants.js b/src/constants.js
-index 0a13069af..8af36759e 100644
+index 0a13069af..bda81a2a3 100644
 --- a/src/constants.js
 +++ b/src/constants.js
-@@ -11,6 +11,8 @@ const IpcChannels = {
+@@ -11,6 +11,9 @@ const IpcChannels = {
    NATIVE_THEME_UPDATE: 'native-theme-update',
    APP_READY: 'app-ready',
    RELAUNCH_REQUEST: 'relaunch-request',
 +  CAN_UPDATE_PORTABLE: 'can-update-portable',
++  HAS_PORTABLE_UPDATE: 'has-portable-update',
 +  UPDATE_PORTABLE: 'update-portable',
  
    SEARCH_INPUT_HANDLING_READY: 'search-input-handling-ready',
@@ -44,10 +48,10 @@ index a50aacfeb..2d384214e 100644
  
 diff --git a/src/main/portableUpdater.js b/src/main/portableUpdater.js
 new file mode 100644
-index 000000000..41d6917a8
+index 000000000..87cc907d8
 --- /dev/null
 +++ b/src/main/portableUpdater.js
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,146 @@
 +import { app, BrowserWindow, dialog, ipcMain, net } from 'electron'
 +import { spawn } from 'child_process'
 +import { existsSync } from 'fs'
@@ -68,6 +72,10 @@ index 000000000..41d6917a8
 +
 +let isUpdating = false
 +
++// Shared by all windows, so that opening more windows doesn't request the page again
++let lastCheck = 0
++let hasUpdate = false
++
 +/**
 + * @returns {Promise<string>} the download link of the latest build for this system
 + */
@@ -86,6 +94,10 @@ index 000000000..41d6917a8
 +  }
 +
 +  return link
++}
++
++async function getInstalledBuild() {
++  return (await readFile(path.join(appFolder, 'last-update.txt'), 'utf-8').catch(() => '')).trim()
 +}
 +
 +function startUpdater() {
@@ -114,9 +126,8 @@ index 000000000..41d6917a8
 + */
 +async function update(window) {
 +  const latest = await getLatestBuild()
-+  const installed = await readFile(path.join(appFolder, 'last-update.txt'), 'utf-8').catch(() => '')
 +
-+  if (installed.trim() === latest) {
++  if (await getInstalledBuild() === latest) {
 +    await dialog.showMessageBox(window, {
 +      type: 'info',
 +      title: 'Update FreeTube',
@@ -147,6 +158,24 @@ index 000000000..41d6917a8
 +  return isFreeTubeUrl(event.senderFrame.url) && canUpdate
 +})
 +
++ipcMain.handle(IpcChannels.HAS_PORTABLE_UPDATE, async (event) => {
++  if (!isFreeTubeUrl(event.senderFrame.url) || !canUpdate) {
++    return false
++  }
++
++  if (Date.now() - lastCheck > 60 * 60 * 1000) {
++    try {
++      hasUpdate = await getLatestBuild() !== await getInstalledBuild()
++      lastCheck = Date.now()
++    } catch (error) {
++      // e.g. offline, the next check tries again
++      console.error(error)
++    }
++  }
++
++  return hasUpdate
++})
++
 +ipcMain.handle(IpcChannels.UPDATE_PORTABLE, async (event) => {
 +  if (!isFreeTubeUrl(event.senderFrame.url) || !canUpdate || isUpdating) {
 +    return
@@ -170,10 +199,10 @@ index 000000000..41d6917a8
 +  }
 +})
 diff --git a/src/preload/interface.js b/src/preload/interface.js
-index cf2bc146d..4be3b6cc5 100644
+index cf2bc146d..84398c8b4 100644
 --- a/src/preload/interface.js
 +++ b/src/preload/interface.js
-@@ -12,6 +12,20 @@ ipcRenderer.on(IpcChannels.NATIVE_THEME_UPDATE, (_, shouldUseDarkColors) => {
+@@ -12,6 +12,27 @@ ipcRenderer.on(IpcChannels.NATIVE_THEME_UPDATE, (_, shouldUseDarkColors) => {
  let currentUpdateSearchInputTextListener
  
  export default {
@@ -182,6 +211,13 @@ index cf2bc146d..4be3b6cc5 100644
 +   */
 +  canUpdatePortable: () => {
 +    return ipcRenderer.invoke(IpcChannels.CAN_UPDATE_PORTABLE)
++  },
++
++  /**
++   * @returns {Promise<boolean>}
++   */
++  hasPortableUpdate: () => {
++    return ipcRenderer.invoke(IpcChannels.HAS_PORTABLE_UPDATE)
 +  },
 +
 +  /**
@@ -194,41 +230,89 @@ index cf2bc146d..4be3b6cc5 100644
    /**
     * @returns {Promise<string>}
     */
+diff --git a/src/renderer/components/PortableUpdateButton/PortableUpdateButton.css b/src/renderer/components/PortableUpdateButton/PortableUpdateButton.css
+new file mode 100644
+index 000000000..2cc933b7e
+--- /dev/null
++++ b/src/renderer/components/PortableUpdateButton/PortableUpdateButton.css
+@@ -0,0 +1,15 @@
++.portableUpdateButton {
++  position: relative;
++}
++
++.dot {
++  position: absolute;
++  inset-block-start: 4px;
++  inset-inline-end: 4px;
++  inline-size: 9px;
++  block-size: 9px;
++  border: 2px solid var(--card-bg-color);
++  border-radius: 50%;
++  background-color: #f44336;
++  pointer-events: none;
++}
 diff --git a/src/renderer/components/PortableUpdateButton/PortableUpdateButton.vue b/src/renderer/components/PortableUpdateButton/PortableUpdateButton.vue
 new file mode 100644
-index 000000000..516fbbd58
+index 000000000..7e7de2560
 --- /dev/null
 +++ b/src/renderer/components/PortableUpdateButton/PortableUpdateButton.vue
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,67 @@
 +<template>
-+  <FtIconButton
++  <div
 +    v-if="canUpdate"
-+    :icon="['fas', 'download']"
-+    :theme="null"
-+    :size="20"
-+    :use-shadow="false"
-+    :disabled="isBusy"
-+    :title="title"
-+    @click="update"
-+  />
++    class="portableUpdateButton"
++  >
++    <FtIconButton
++      :icon="['fas', 'download']"
++      :theme="null"
++      :size="20"
++      :use-shadow="false"
++      :disabled="isBusy"
++      :title="hasUpdate ? 'Update FreeTube (new build available)' : 'Update FreeTube'"
++      @click="update"
++    />
++    <span
++      v-if="hasUpdate"
++      class="dot"
++    />
++  </div>
 +</template>
 +
 +<script setup>
-+import { onMounted, ref } from 'vue'
++import { onBeforeUnmount, onMounted, ref } from 'vue'
 +
 +import FtIconButton from '../FtIconButton/FtIconButton.vue'
 +
-+// Not translated, as this button only exists in the portable-touch builds
-+const title = 'Update FreeTube'
++// The texts are not translated, as this button only exists in the portable-touch builds
++
++const CHECK_INTERVAL = 3 * 60 * 60 * 1000
 +
 +const canUpdate = ref(false)
++const hasUpdate = ref(false)
 +const isBusy = ref(false)
++
++let interval = null
 +
 +onMounted(async () => {
 +  if (process.env.IS_ELECTRON) {
 +    canUpdate.value = await window.ftElectron.canUpdatePortable()
++
++    if (canUpdate.value) {
++      interval = setInterval(checkForUpdate, CHECK_INTERVAL)
++      await checkForUpdate()
++    }
 +  }
 +})
++
++onBeforeUnmount(() => {
++  clearInterval(interval)
++})
++
++async function checkForUpdate() {
++  if (process.env.IS_ELECTRON) {
++    hasUpdate.value = await window.ftElectron.hasPortableUpdate()
++  }
++}
 +
 +async function update() {
 +  if (process.env.IS_ELECTRON && !isBusy.value) {
@@ -238,6 +322,8 @@ index 000000000..516fbbd58
 +  }
 +}
 +</script>
++
++<style scoped src="./PortableUpdateButton.css" />
 diff --git a/src/renderer/components/TopNav/TopNav.vue b/src/renderer/components/TopNav/TopNav.vue
 index 28935586f..7f66e5ad2 100644
 --- a/src/renderer/components/TopNav/TopNav.vue
