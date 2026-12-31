@@ -189,6 +189,8 @@ jobs:
     steps:
       - run: gh run download "$GITHUB_RUN_ID" --dir files
       - run: |
+          # Remove what an earlier attempt of this run may have left behind
+          gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
           # Without --target, as GitHub refuses older commits if this workflow was changed during the build
           gh release create "$TAG" files/*/* --latest --title "$NAME" \
             --notes "Unofficial build of https://github.com/FreeTubeApp/FreeTube/commit/$UPSTREAM with the patches from https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/patches"
